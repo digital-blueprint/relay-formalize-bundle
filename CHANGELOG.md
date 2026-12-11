@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v0.5.45
+
 - Prevent concurrent PATCH requests for the same draft from dispatching duplicate `SubmissionSubmittedPostEvent` events and sending duplicate notifications (task #77329).
 - Require API Platform Metadata 4.4.9 or newer on the 4.x line so Symfony's parameter validator can call `withValue()`.
 
