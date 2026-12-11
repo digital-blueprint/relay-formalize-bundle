@@ -262,8 +262,12 @@ class AuthorizationService extends AbstractAuthorizationService implements Reset
      * @return string[]
      */
     public function getGrantedSubmissionItemActions(Submission $submission,
-        ?array $submissionItemActionsCurrentUserHasAGrantFor = null): array
+        ?array $submissionItemActionsCurrentUserHasAGrantFor = null, bool $refresh = false): array
     {
+        if ($refresh) {
+            unset($this->grantedSubmissionActionsCache[$submission->getIdentifier()]);
+        }
+
         return $this->getGrantedSubmissionItemActionsCached($submission,
             $submissionItemActionsCurrentUserHasAGrantFor);
     }

@@ -6,15 +6,28 @@ namespace Dbp\Relay\FormalizeBundle\Rest;
 
 use Dbp\Relay\CoreBundle\Exception\ApiError;
 use Dbp\Relay\CoreBundle\Rest\Tools;
+use Dbp\Relay\FormalizeBundle\Authorization\AuthorizationService;
 use Dbp\Relay\FormalizeBundle\Entity\Submission;
+use Dbp\Relay\FormalizeBundle\Service\FormalizeService;
+use Dbp\Relay\FormalizeBundle\Service\SubmittedFileService;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Attribute\AsController;
+use Symfony\Component\Lock\LockFactory;
 
 #[AsController]
 class PatchSubmissionController extends AbstractSubmissionController
 {
     private const SUBMITTED_FILES_TO_DELETE_PARAMETER = 'submittedFiles';
+
+    public function __construct(
+        FormalizeService $formalizeService,
+        SubmittedFileService $submittedFileService,
+        AuthorizationService $authorizationService,
+        private readonly LockFactory $lockFactory)
+    {
+        parent::__construct($formalizeService, $submittedFileService, $authorizationService);
+    }
 
     /**
      * @throws ApiError
@@ -23,11 +36,33 @@ class PatchSubmissionController extends AbstractSubmissionController
     {
         $this->requireAuthentication();
 
+        // Use the canonical identifier if the API Platform provider has already loaded the submission.
+        $providedSubmission = $request->attributes->get('data');
+        if ($providedSubmission instanceof Submission) {
+            $identifier = $providedSubmission->getIdentifier() ?? $identifier;
+        }
+
         if (str_starts_with($request->headers->get('Content-Type') ?? '', 'multipart/form-data; boundary')) {
             $request = Tools::fixMultipartPatchRequest($request);
         }
 
-        $submission = $this->formalizeService->getSubmissionByIdentifier($identifier);
+        $lock = $this->lockFactory->createLock('formalize-submission-'.$identifier);
+        $lock->acquire(true);
+
+        try {
+            return $this->patchSubmission($identifier, $request, $providedSubmission instanceof Submission);
+        } finally {
+            $lock->release();
+        }
+    }
+
+    private function patchSubmission(string $identifier, Request $request, bool $checkReadAccess): Submission
+    {
+        // Reload after acquiring the lock; the provider may have cached the previous state.
+        $submission = $this->formalizeService->getSubmissionByIdentifier($identifier, refresh: true);
+        if ($checkReadAccess && !$this->authorizationService->isCurrentUserAuthorizedToReadSubmission($submission)) {
+            throw ApiError::withDetails(Response::HTTP_FORBIDDEN, 'forbidden');
+        }
         $this->assertIsAuthorizedToUpdateSubmission($submission);
 
         $previousSubmission = clone $submission;

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Prevent concurrent PATCH requests for the same draft from dispatching duplicate `SubmissionSubmittedPostEvent` events and sending duplicate notifications (task #77329).
+
 ## v0.5.44
 
 - Fix the form's grantedSubmissionCollectionActions for the GET collection endpoint with a 'whereMayReadSubmissions' filter 

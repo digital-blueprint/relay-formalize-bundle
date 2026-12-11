@@ -10,10 +10,56 @@ use Dbp\Relay\FormalizeBundle\Entity\Submission;
 use Dbp\Relay\FormalizeBundle\Entity\SubmittedFile;
 use Dbp\Relay\FormalizeBundle\Tests\AbstractTestCase;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Lock\LockFactory;
+use Symfony\Component\Lock\SharedLockInterface;
 use Symfony\Component\Uid\Uuid;
 
 class PatchSubmissionControllerTest extends AbstractSubmissionControllerTestCase
 {
+    public function testPatchReloadsSubmissionAfterWaitingForConcurrentUpdate(): void
+    {
+        $form = $this->addForm(
+            allowedSubmissionStates: Submission::SUBMISSION_STATE_DRAFT | Submission::SUBMISSION_STATE_SUBMITTED,
+            actionsAllowedWhenSubmitted: [AuthorizationService::UPDATE_SUBMISSION_ACTION]);
+        $submission = $this->addSubmission($form, submissionState: Submission::SUBMISSION_STATE_DRAFT);
+        $identifier = $submission->getIdentifier();
+        $this->assertTrue($this->formalizeService->getSubmissionByIdentifier($identifier)->isDraft());
+
+        $lock = $this->createMock(SharedLockInterface::class);
+        $lock->expects(self::once())->method('acquire')->with(true)->willReturnCallback(function () use ($identifier): bool {
+            // Simulate the first request committing while this request waits with a cached draft.
+            $this->testEntityManager->getEntityManager()->getConnection()->update(
+                'formalize_submissions', ['submission_state' => Submission::SUBMISSION_STATE_SUBMITTED],
+                ['identifier' => $identifier]);
+
+            return true;
+        });
+        $lock->expects(self::once())->method('release');
+        $lockFactory = $this->createMock(LockFactory::class);
+        $lockFactory->expects(self::once())->method('createLock')->with('formalize-submission-'.$identifier)->willReturn($lock);
+        $this->patchSubmissionController = $this->createPatchSubmissionController($lockFactory);
+
+        $updatedSubmission = $this->patchSubmission($identifier, submissionState: Submission::SUBMISSION_STATE_SUBMITTED);
+
+        $this->assertTrue($updatedSubmission->isSubmitted());
+        $this->assertFalse($this->testSubmissionEventSubscriber->wasSubmissionSubmittedPostEventCalled());
+        $this->assertTrue($this->testSubmissionEventSubscriber->wasUpdateSubmissionPostEventCalled());
+    }
+
+    public function testPatchReleasesLockOnError(): void
+    {
+        $identifier = Uuid::v4()->toRfc4122();
+        $lock = $this->createMock(SharedLockInterface::class);
+        $lock->expects(self::once())->method('acquire')->with(true)->willReturn(true);
+        $lock->expects(self::once())->method('release');
+        $lockFactory = $this->createMock(LockFactory::class);
+        $lockFactory->method('createLock')->willReturn($lock);
+        $this->patchSubmissionController = $this->createPatchSubmissionController($lockFactory);
+
+        $this->expectException(ApiError::class);
+        $this->patchSubmission($identifier);
+    }
+
     public function testPatchSubmissionWithManageFormPermission()
     {
         // test with tags

@@ -10,6 +10,8 @@ use Dbp\Relay\FormalizeBundle\Rest\FormProvider;
 use Dbp\Relay\FormalizeBundle\Rest\PatchSubmissionController;
 use Dbp\Relay\FormalizeBundle\Rest\PostSubmissionController;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\Lock\LockFactory;
+use Symfony\Component\Lock\Store\InMemoryStore;
 use Symfony\Component\Serializer\SerializerInterface;
 
 abstract class AbstractSubmissionControllerTestCase extends RestTestCase
@@ -30,9 +32,16 @@ abstract class AbstractSubmissionControllerTestCase extends RestTestCase
             new FormProvider($this->formalizeService, $this->authorizationService, self::createRequestStack()));
         $this->postSubmissionController->__injectUserSession($userSession);
 
-        $this->patchSubmissionController = new PatchSubmissionController(
-            $this->formalizeService, $this->submittedFileService, $this->authorizationService);
-        $this->patchSubmissionController->__injectUserSession($userSession);
+        $this->patchSubmissionController = $this->createPatchSubmissionController(new LockFactory(new InMemoryStore()));
+    }
+
+    protected function createPatchSubmissionController(LockFactory $lockFactory): PatchSubmissionController
+    {
+        $controller = new PatchSubmissionController(
+            $this->formalizeService, $this->submittedFileService, $this->authorizationService, $lockFactory);
+        $controller->__injectUserSession(new TestUserSession(self::CURRENT_USER_IDENTIFIER, isAuthenticated: true));
+
+        return $controller;
     }
 
     protected function postSubmission(?string $formIdentifier, ?string $dataFeedElement = null, ?int $submissionState = null,
@@ -93,7 +102,7 @@ abstract class AbstractSubmissionControllerTestCase extends RestTestCase
             }
             $parameters['submittedFiles'] = $toDelete;
         }
-        $request = Request::create('http://formalize.net/formalize/submissions/'.$submissionIdentifier, 'POST', $parameters,
+        $request = Request::create('http://formalize.net/formalize/submissions/'.$submissionIdentifier, 'PATCH', $parameters,
             files: $files, server: ['CONTENT_TYPE' => 'multipart/form-data']);
 
         return $this->patchSubmissionController->__invoke($submissionIdentifier, $request);
