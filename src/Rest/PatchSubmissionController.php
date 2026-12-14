@@ -14,6 +14,7 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Attribute\AsController;
 use Symfony\Component\Lock\LockFactory;
+use Symfony\Component\Uid\Uuid;
 
 #[AsController]
 class PatchSubmissionController extends AbstractSubmissionController
@@ -35,6 +36,12 @@ class PatchSubmissionController extends AbstractSubmissionController
     public function __invoke(string $identifier, Request $request): Submission
     {
         $this->requireAuthentication();
+
+        if (!Uuid::isValid($identifier)) {
+            throw FormalizeService::createSubmissionNotFoundError($identifier);
+        }
+        // Match case-insensitive database lookups so both UUID spellings use the same lock.
+        $identifier = strtolower($identifier);
 
         if (str_starts_with($request->headers->get('Content-Type') ?? '', 'multipart/form-data; boundary')) {
             $request = Tools::fixMultipartPatchRequest($request);

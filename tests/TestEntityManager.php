@@ -131,7 +131,8 @@ class TestEntityManager extends CoreTestEntityManager
         ?string $dataFeedElement = '{}',
         ?int $submissionState = null,
         ?array $tags = null,
-        ?string $creatorId = null): Submission
+        ?string $creatorId = null,
+        ?string $identifier = null): Submission
     {
         if ($form === null) {
             $form = new Form();
@@ -142,7 +143,7 @@ class TestEntityManager extends CoreTestEntityManager
             $this->saveEntity($form);
         }
         $submission = new Submission();
-        $submission->setIdentifier((string) Uuid::v4());
+        $submission->setIdentifier($identifier ?? (string) Uuid::v4());
         $now = Common::removeSubSeconds(new \DateTime('now'));
         $submission->setDateCreated($now);
         $submission->setDateLastModified($now);

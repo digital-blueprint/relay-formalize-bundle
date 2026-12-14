@@ -9,6 +9,7 @@ use Dbp\Relay\FormalizeBundle\Authorization\AuthorizationService;
 use Dbp\Relay\FormalizeBundle\Entity\Submission;
 use Dbp\Relay\FormalizeBundle\Entity\SubmittedFile;
 use Dbp\Relay\FormalizeBundle\Tests\AbstractTestCase;
+use PHPUnit\Framework\Attributes\TestWith;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Lock\LockFactory;
 use Symfony\Component\Lock\SharedLockInterface;
@@ -16,7 +17,9 @@ use Symfony\Component\Uid\Uuid;
 
 class PatchSubmissionControllerTest extends AbstractSubmissionControllerTestCase
 {
-    public function testPatchReloadsSubmissionAfterWaitingForConcurrentUpdate(): void
+    #[TestWith(['a0000000-0000-4000-8000-000000000000'])]
+    #[TestWith(['A0000000-0000-4000-8000-000000000000'])]
+    public function testPatchLoadsSubmissionAfterWaitingForConcurrentUpdate(string $requestIdentifier): void
     {
         $form = $this->addForm(
             allowedSubmissionStates: Submission::SUBMISSION_STATE_DRAFT | Submission::SUBMISSION_STATE_SUBMITTED,
@@ -25,14 +28,14 @@ class PatchSubmissionControllerTest extends AbstractSubmissionControllerTestCase
                 AuthorizationService::UPDATE_SUBMISSION_ACTION,
             ]
         );
-        $submission = $this->addSubmission($form, submissionState: Submission::SUBMISSION_STATE_DRAFT);
-        $identifier = $submission->getIdentifier();
-        $this->assertTrue($this->formalizeService->getSubmissionByIdentifier($identifier)->isDraft());
-        $this->reset(); // simulate a new request (reset in-memory caches)
+        $identifier = 'a0000000-0000-4000-8000-000000000000';
+        $this->testEntityManager->addSubmission($form, submissionState: Submission::SUBMISSION_STATE_DRAFT,
+            creatorId: self::CURRENT_USER_IDENTIFIER, identifier: $identifier);
+        $this->reset(); // Simulate a new request with empty in-memory caches.
 
         $lock = $this->createMock(SharedLockInterface::class);
         $lock->expects(self::once())->method('acquire')->with(true)->willReturnCallback(function () use ($identifier): bool {
-            // Simulate the first request committing while this request waits with a cached draft.
+            // Simulate the first request committing while this request waits for the lock.
             $this->testEntityManager->getEntityManager()->getConnection()->update(
                 'formalize_submissions', ['submission_state' => Submission::SUBMISSION_STATE_SUBMITTED],
                 ['identifier' => $identifier]);
@@ -44,11 +47,26 @@ class PatchSubmissionControllerTest extends AbstractSubmissionControllerTestCase
         $lockFactory->expects(self::once())->method('createLock')->with('formalize-submission-'.$identifier)->willReturn($lock);
         $this->patchSubmissionController = $this->createPatchSubmissionController($lockFactory);
 
-        $updatedSubmission = $this->patchSubmission($identifier, submissionState: Submission::SUBMISSION_STATE_SUBMITTED);
+        $updatedSubmission = $this->patchSubmission($requestIdentifier, submissionState: Submission::SUBMISSION_STATE_SUBMITTED);
 
         $this->assertTrue($updatedSubmission->isSubmitted());
         $this->assertFalse($this->testSubmissionEventSubscriber->wasSubmissionSubmittedPostEventCalled());
         $this->assertTrue($this->testSubmissionEventSubscriber->wasUpdateSubmissionPostEventCalled());
+    }
+
+    public function testPatchRejectsInvalidSubmissionIdentifierBeforeLocking(): void
+    {
+        $lockFactory = $this->createMock(LockFactory::class);
+        $lockFactory->expects(self::never())->method('createLock');
+        $this->patchSubmissionController = $this->createPatchSubmissionController($lockFactory);
+
+        try {
+            $this->patchSubmission('invalid-submission-identifier');
+            $this->fail('Expected an ApiError for the invalid identifier.');
+        } catch (ApiError $apiError) {
+            $this->assertSame(Response::HTTP_NOT_FOUND, $apiError->getStatusCode());
+            $this->assertSame('formalize:submission-not-found', $apiError->getErrorId());
+        }
     }
 
     public function testPatchReleasesLockOnError(): void
