@@ -155,8 +155,7 @@ class FormalizeService implements LoggerAwareInterface
         }
 
         if ($submission === null) {
-            throw ApiError::withDetails(Response::HTTP_NOT_FOUND, 'Submission was not found!',
-                self::SUBMISSION_NOT_FOUND_ERROR_ID, [$identifier]);
+            throw self::createSubmissionNotFoundError($identifier);
         }
 
         $this->submittedFileService->setSubmittedFilesDetails($submission);
@@ -166,6 +165,12 @@ class FormalizeService implements LoggerAwareInterface
         $this->authorizationService->showRestrictedFormSubmissionOrFormAttributesIfGranted($submission->getForm());
 
         return $submission;
+    }
+
+    public static function createSubmissionNotFoundError(string $identifier): ApiError
+    {
+        return ApiError::withDetails(Response::HTTP_NOT_FOUND, 'Submission was not found!',
+            self::SUBMISSION_NOT_FOUND_ERROR_ID, [$identifier]);
     }
 
     /**
