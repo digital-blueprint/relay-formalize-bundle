@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v0.5.46
+
 - disable loading of submissions by api-platform (in the provider) on PATCH submission, since it's a multipart operation, and 
   we don't use the loaded submission. Also, it makes atomic updates more complicated (doctrine entity cache needs to be invalidated).
 
