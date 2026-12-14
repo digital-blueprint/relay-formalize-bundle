@@ -502,6 +502,7 @@ class FormalizeService implements LoggerAwareInterface
         $whereFormIdentifiersIn = null;
         $grantedFormItemActionsCollection =
             $this->authorizationService->getGrantedFormItemActionsCollectionWhereCurrentUserIsAuthorizedToRead();
+
         if ($filters[self::WHERE_MAY_READ_SUBMISSIONS_FILTER] ?? false) {
             // Only return forms where the user either has form-level read submission permissions,
             // or there is at least one submission the user may read
@@ -595,6 +596,66 @@ class FormalizeService implements LoggerAwareInterface
         // for performance reasons
 
         return $formsCurrentUserMayRead;
+    }
+
+    /**
+     * @param string[] $formIdentifiers
+     *
+     * @return array<string, string[]> an associative array where the keys are form identifiers and the values are arrays of submission identifiers
+     */
+    public function getFormIdentifierToSubmittedSubmissionIdentifiersMap(array $formIdentifiers): array
+    {
+        if ([] === $formIdentifiers) {
+            return [];
+        }
+
+        $SUBMISSION_ENTITY_ALIAS = self::SUBMISSION_ENTITY_ALIAS;
+        $queryBuilder = $this->entityManager->createQueryBuilder();
+        $queryBuilder
+            ->select("IDENTITY($SUBMISSION_ENTITY_ALIAS.form) as formId", "$SUBMISSION_ENTITY_ALIAS.identifier")
+            ->from(Submission::class, $SUBMISSION_ENTITY_ALIAS)
+            ->andWhere($queryBuilder->expr()->in("$SUBMISSION_ENTITY_ALIAS.form", ':formIdentifiers'))
+            ->setParameter(':formIdentifiers', $formIdentifiers)
+            ->andWhere($queryBuilder->expr()->eq("$SUBMISSION_ENTITY_ALIAS.submissionState", ':submittedState'))
+            ->setParameter(':submittedState', Submission::SUBMISSION_STATE_SUBMITTED);
+
+        $formIdentifierToSubmissionIdentifiersMap = [];
+        foreach ($queryBuilder->getQuery()->getArrayResult() as $row) {
+            $formIdentifierToSubmissionIdentifiersMap[$row['formId']][] = $row['identifier'];
+        }
+
+        return $formIdentifierToSubmissionIdentifiersMap;
+    }
+
+    /**
+     * @param string[] $frontendKeys
+     *
+     * @return array<string, string[]> an associative array where the keys are frontend keys and the values are arrays of form identifiers
+     */
+    public function getFrontendKeyToFormIdentifiersMap(array $frontendKeys): array
+    {
+        if ([] === $frontendKeys) {
+            return [];
+        }
+
+        $FORM_ENTITY_ALIAS = self::FORM_ENTITY_ALIAS;
+        $queryBuilder = $this->entityManager->createQueryBuilder();
+        $queryBuilder
+            ->select("$FORM_ENTITY_ALIAS.frontendKey", "$FORM_ENTITY_ALIAS.identifier")
+            ->from(Form::class, $FORM_ENTITY_ALIAS)
+            ->where($queryBuilder->expr()->in("$FORM_ENTITY_ALIAS.frontendKey", ':frontendKeys'))
+            ->setParameter(':frontendKeys', $frontendKeys);
+
+        $result = $queryBuilder->getQuery()->getArrayResult();
+
+        $frontendKeyToFormIdentifiersMap = [];
+        foreach ($result as $row) {
+            if ($row['frontendKey'] !== null) {
+                $frontendKeyToFormIdentifiersMap[$row['frontendKey']][] = $row['identifier'];
+            }
+        }
+
+        return $frontendKeyToFormIdentifiersMap;
     }
 
     /**

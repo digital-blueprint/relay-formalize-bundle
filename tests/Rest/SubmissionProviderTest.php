@@ -605,14 +605,15 @@ class SubmissionProviderTest extends RestTestCase
                 ], $submission->getGrantedActions());
         }));
 
-        // form with grant-based submission authorization:
         $form2 = $this->addForm(
             allowedSubmissionStates: Submission::SUBMISSION_STATE_DRAFT | Submission::SUBMISSION_STATE_SUBMITTED,
             roleIdentifierWhenSubmitted: AuthorizationService::SUBMISSION_EDITOR_ROLE_IDENTIFIER,
         );
         $this->addResourceActionGrant(
-            AuthorizationService::SUBMISSION_RESOURCE_CLASS, $form2->getIdentifier(),
-            AuthorizationService::READ_SUBMISSION_ACTION, self::CURRENT_USER_IDENTIFIER,
+            AuthorizationService::SUBMISSION_RESOURCE_CLASS,
+            $form2->getIdentifier(),
+            action: AuthorizationService::READ_SUBMISSION_ACTION,
+            userIdentifier: self::CURRENT_USER_IDENTIFIER,
             isResourceGroup: true
         );
 
@@ -631,21 +632,32 @@ class SubmissionProviderTest extends RestTestCase
         );
 
         $this->addResourceActionGrant(
-            AuthorizationService::SUBMISSION_RESOURCE_CLASS, $submission2_1->getIdentifier(),
-            ResourceActionGrantService::OWN_ACTION, self::ANOTHER_USER_IDENTIFIER);
-        $this->addResourceActionGrant(
-            AuthorizationService::SUBMISSION_RESOURCE_CLASS, $draft2_1->getIdentifier(),
-            ResourceActionGrantService::OWN_ACTION, self::ANOTHER_USER_IDENTIFIER);
+            AuthorizationService::SUBMISSION_RESOURCE_CLASS,
+            $submission2_1->getIdentifier(),
+            action: ResourceActionGrantService::OWN_ACTION,
+            userIdentifier: self::ANOTHER_USER_IDENTIFIER
+        );
 
+        //        $this->addResourceActionGrant(
+        //            AuthorizationService::SUBMISSION_RESOURCE_CLASS, $draft2_1->getIdentifier(),
+        //            ResourceActionGrantService::OWN_ACTION, self::ANOTHER_USER_IDENTIFIER);
+        //        $this->addResourceActionGrant(
+        //            AuthorizationService::SUBMISSION_RESOURCE_CLASS, $draft2_2->getIdentifier(),
+        //            ResourceActionGrantService::OWN_ACTION, self::CURRENT_USER_IDENTIFIER);
+
+        // current user is shared read and update for draft 3:
         $this->addResourceActionGrant(
-            AuthorizationService::SUBMISSION_RESOURCE_CLASS, $draft2_2->getIdentifier(),
-            ResourceActionGrantService::OWN_ACTION, self::CURRENT_USER_IDENTIFIER);
-        // current user is shared draft 2:
-        $rag = $this->addResourceActionGrant(
-            AuthorizationService::SUBMISSION_RESOURCE_CLASS, $draft2_3->getIdentifier(),
-            AuthorizationService::READ_SUBMISSION_ACTION, self::CURRENT_USER_IDENTIFIER);
-        $this->authorizationTestEntityManager->addResourceActionGrant($rag->getAuthorizationResource(),
-            AuthorizationService::UPDATE_SUBMISSION_ACTION, self::CURRENT_USER_IDENTIFIER);
+            AuthorizationService::SUBMISSION_RESOURCE_CLASS,
+            $draft2_3->getIdentifier(),
+            action: AuthorizationService::READ_SUBMISSION_ACTION,
+            userIdentifier: self::CURRENT_USER_IDENTIFIER
+        );
+        $this->addResourceActionGrant(
+            AuthorizationService::SUBMISSION_RESOURCE_CLASS,
+            $draft2_3->getIdentifier(),
+            action: AuthorizationService::UPDATE_SUBMISSION_ACTION,
+            userIdentifier: self::CURRENT_USER_IDENTIFIER
+        );
 
         $this->authorizationService->reset();
         $submissions = $this->submissionProviderTester->getCollection([
@@ -664,7 +676,7 @@ class SubmissionProviderTest extends RestTestCase
             function (Submission $submission) use ($draft2_2) {
                 return $submission->getIdentifier() === $draft2_2->getIdentifier()
                     && $this->isPermutationOf(
-                        self::getAllSubmissionActions(),
+                        AuthorizationService::SUBMISSION_ITEM_ACTIONS,
                         $submission->getGrantedActions()
                     );
             })
@@ -679,13 +691,17 @@ class SubmissionProviderTest extends RestTestCase
                         ]);
             })
         );
-        $this->authorizationService->reset();
+
+        $this->reset();
 
         // additionally, add an update grant for submission2_1 for current user, which has form-level read submissions
         // -> the granted actions should be a combination of form level "read" and submission level "update"
         $this->addResourceActionGrant(
-            AuthorizationService::SUBMISSION_RESOURCE_CLASS, $submission2_1->getIdentifier(),
-            AuthorizationService::UPDATE_SUBMISSION_ACTION, self::CURRENT_USER_IDENTIFIER);
+            AuthorizationService::SUBMISSION_RESOURCE_CLASS,
+            $submission2_1->getIdentifier(),
+            action: AuthorizationService::UPDATE_SUBMISSION_ACTION,
+            userIdentifier: self::CURRENT_USER_IDENTIFIER
+        );
 
         $submissions = $this->submissionProviderTester->getCollection([
             'formIdentifier' => $form2->getIdentifier(),
@@ -706,7 +722,7 @@ class SubmissionProviderTest extends RestTestCase
             function (Submission $submission) use ($draft2_2) {
                 return $submission->getIdentifier() === $draft2_2->getIdentifier()
                     && $this->isPermutationOf(
-                        self::getAllSubmissionActions(),
+                        self::getAllSubmissionActions(false),
                         $submission->getGrantedActions()
                     );
             })
@@ -751,7 +767,7 @@ class SubmissionProviderTest extends RestTestCase
             function (Submission $submission) use ($draft2_2) {
                 return $submission->getIdentifier() === $draft2_2->getIdentifier()
                     && $this->isPermutationOf(
-                        self::getAllSubmissionActions(),
+                        self::getAllSubmissionActions(false),
                         $submission->getGrantedActions());
             })
         );

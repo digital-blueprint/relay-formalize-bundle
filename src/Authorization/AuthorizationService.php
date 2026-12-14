@@ -389,7 +389,7 @@ class AuthorizationService extends AbstractAuthorizationService implements Reset
         return self::toGrantedActionsArray(
             $this->getGrantedItemActionsCollectionForCurrentUser(
                 self::SUBMISSION_RESOURCE_CLASS,
-                resourceType: ResourceType::RESOURCE_GROUP,
+                resourceType: ResourceType::DYNAMIC_RESOURCE_GROUP,
                 whereIsGrantedAction: $whereIsGrantedAction,
                 firstResultIndex: $firstResultIndex,
                 maxNumResults: $maxNumResults
@@ -474,7 +474,7 @@ class AuthorizationService extends AbstractAuthorizationService implements Reset
         $this->resourceActionGrantService->addResourceActionGrant(
             self::SUBMISSION_RESOURCE_CLASS,
             $formIdentifier,
-            resourceType: ResourceType::RESOURCE_GROUP,
+            resourceType: ResourceType::DYNAMIC_RESOURCE_GROUP,
             action: ResourceActionGrantService::OWN_ACTION,
             userIdentifier: $formManagerUserIdentifier
         );
@@ -546,10 +546,10 @@ class AuthorizationService extends AbstractAuthorizationService implements Reset
         }
         // add submission to the submission group representing the form to make it available for
         // users with submission group grants (submission receivers)
-        $this->resourceActionGrantService->addResourceToGroupResource(
-            self::SUBMISSION_RESOURCE_CLASS,
-            resourceGroupResourceIdentifier: $submission->getForm()->getIdentifier(),
-            resourceIdentifier: $submission->getIdentifier());
+        //        $this->resourceActionGrantService->addResourceToGroupResource(
+        //            self::SUBMISSION_RESOURCE_CLASS,
+        //            resourceGroupResourceIdentifier: $submission->getForm()->getIdentifier(),
+        //            resourceIdentifier: $submission->getIdentifier());
 
         if (($roleIdentifier = $submission->getForm()->getRoleIdentifierWhenSubmitted())
             && ($userIdentifier = $this->getUserIdentifier())) {

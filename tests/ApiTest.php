@@ -1327,7 +1327,7 @@ class ApiTest extends ApiTestCase
     {
         $this->authorizationTestEntityManager->addAuthorizationResourceAndActionGrant(
             $resourceClass, $resourceIdentifier,
-            resourceType: $isResourceGroup ? ResourceType::RESOURCE_GROUP : ResourceType::RESOURCE,
+            resourceType: $isResourceGroup ? ResourceType::DYNAMIC_RESOURCE_GROUP : ResourceType::RESOURCE,
             action: $action,
             userIdentifier: $userIdentifier
         );

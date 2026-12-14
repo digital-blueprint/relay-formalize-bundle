@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- use the new authz concept of dynamic resource groups (instead of static ones) for organization form submissions and forms
+  with common frontendKey
 - remove unused resource class `DbpRelayFormalizeSubmissionCollection`
 - add/update form roles and actions (and translations)
 - update authorization: replace manage/manger by own/owner action/role

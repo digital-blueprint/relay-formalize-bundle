@@ -16,6 +16,7 @@ use Dbp\Relay\BlobLibrary\Api\BlobApiError;
 use Dbp\Relay\CoreBundle\Authorization\Serializer\EntityNormalizer;
 use Dbp\Relay\CoreBundle\TestUtils\TestAuthorizationService;
 use Dbp\Relay\FormalizeBundle\Authorization\AuthorizationService;
+use Dbp\Relay\FormalizeBundle\EventSubscriber\ResolvingDynamicResourceGroupRequestedEventSubscriber;
 use Dbp\Relay\FormalizeBundle\EventSubscriber\ResourceActionGrantAddedEventSubscriber;
 use Dbp\Relay\FormalizeBundle\Service\FormalizeService;
 use Dbp\Relay\FormalizeBundle\Service\SubmittedFileService;
@@ -105,7 +106,6 @@ abstract class AbstractTestCase extends WebTestCase
     protected ?AuthorizationService $authorizationService = null;
     protected ?FormalizeService $formalizeService = null;
     protected ?TestEventSubscriber $testSubmissionEventSubscriber = null;
-    protected ?ResourceActionGrantAddedEventSubscriber $resourceActionGrantAddedEventSubscriber = null;
     protected ?AuthorizationTestEntityManager $authorizationTestEntityManager = null;
     protected ?ResourceActionGrantService $resourceActionGrantService = null;
     protected ?SubmittedFileService $submittedFileService = null;
@@ -115,18 +115,22 @@ abstract class AbstractTestCase extends WebTestCase
     /**
      * @return string[]
      */
-    public static function getAllSubmissionActions(): array
+    public static function getAllSubmissionActions(bool $includeOwn = true): array
     {
         $actions = AuthorizationService::SUBMISSION_ITEM_ACTIONS;
-        $actions[] = AuthorizationService::OWN_ACTION;
+        if ($includeOwn) {
+            $actions[] = AuthorizationService::OWN_ACTION;
+        }
 
         return $actions;
     }
 
-    public static function getAllFormActions(): array
+    public static function getAllFormActions(bool $includeOwn = true): array
     {
         $actions = AuthorizationService::FORM_ITEM_ACTIONS;
-        $actions[] = AuthorizationService::OWN_ACTION;
+        if ($includeOwn) {
+            $actions[] = AuthorizationService::OWN_ACTION;
+        }
 
         return $actions;
     }
@@ -176,8 +180,20 @@ abstract class AbstractTestCase extends WebTestCase
         $this->formalizeService->setLogger(new ConsoleLogger(new BufferedOutput()));
 
         $this->testSubmissionEventSubscriber = new TestEventSubscriber();
-        $eventDispatcher->addSubscriber($this->testSubmissionEventSubscriber);
-        $eventDispatcher->addSubscriber(new ResourceActionGrantAddedEventSubscriber($this->formalizeService, $eventDispatcher));
+        $eventDispatcher->addSubscriber(
+            $this->testSubmissionEventSubscriber
+        );
+        $eventDispatcher->addSubscriber(
+            new ResourceActionGrantAddedEventSubscriber(
+                $this->formalizeService,
+                $eventDispatcher
+            )
+        );
+        $eventDispatcher->addSubscriber(
+            new ResolvingDynamicResourceGroupRequestedEventSubscriber(
+                $this->formalizeService
+            )
+        );
 
         $this->login(self::CURRENT_USER_IDENTIFIER);
     }
@@ -194,6 +210,7 @@ abstract class AbstractTestCase extends WebTestCase
         $this->authorizationService->reset();
         $this->submittedFileService->reset();
         $this->testEntityManager->getEntityManager()->clear();
+        $this->resourceActionGrantService->reset();
     }
 
     protected function selectWhere(array $results, callable $where): array
@@ -239,15 +256,19 @@ abstract class AbstractTestCase extends WebTestCase
             && count($array1) === count(array_intersect($array1, $array2));
     }
 
-    protected function addResourceActionGrant(string $resourceClass, ?string $resourceIdentifier,
+    protected function addResourceActionGrant(
+        string $resourceClass,
+        ?string $resourceIdentifier,
         string $action,
-        ?string $userIdentifier = null, ?string $dynamicGroupIdentifier = null,
-        bool $isResourceGroup = false): ResourceActionGrant
-    {
+        ?string $userIdentifier = null,
+        ?string $dynamicGroupIdentifier = null,
+        bool $isResourceGroup = false
+    ): ResourceActionGrant {
         return $this->authorizationTestEntityManager->addAuthorizationResourceAndActionGrant(
-            $resourceClass, $resourceIdentifier,
+            $resourceClass,
+            $resourceIdentifier,
             resourceType: $isResourceGroup ?
-                ResourceType::RESOURCE_GROUP :
+                ResourceType::DYNAMIC_RESOURCE_GROUP :
                 ResourceType::RESOURCE,
             action: $action,
             userIdentifier: $userIdentifier,

@@ -1121,12 +1121,12 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/digital-blueprint/relay-authorization-bundle.git",
-                "reference": "ee0d27edc89e69a8d3dd81e17238701b45600116"
+                "reference": "5fb2cab07feeb4c6b39cc6d1c462d39a356d3dec"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/digital-blueprint/relay-authorization-bundle/zipball/ee0d27edc89e69a8d3dd81e17238701b45600116",
-                "reference": "ee0d27edc89e69a8d3dd81e17238701b45600116",
+                "url": "https://api.github.com/repos/digital-blueprint/relay-authorization-bundle/zipball/5fb2cab07feeb4c6b39cc6d1c462d39a356d3dec",
+                "reference": "5fb2cab07feeb4c6b39cc6d1c462d39a356d3dec",
                 "shasum": ""
             },
             "require": {
@@ -1190,7 +1190,7 @@
                 "issues": "https://github.com/digital-blueprint/relay-authorization-bundle/issues",
                 "source": "https://github.com/digital-blueprint/relay-authorization-bundle/tree/roles"
             },
-            "time": "2026-11-23T12:15:27+00:00"
+            "time": "2026-12-03T08:19:41+00:00"
         },
         {
             "name": "dbp/relay-blob-library",

@@ -28,12 +28,12 @@ class AuthorizationIntegrationTest extends AbstractTestCase
         $this->assertTrue($this->resourceActionGrantService->isCurrentUserGranted(
             AuthorizationService::SUBMISSION_RESOURCE_CLASS, $form->getIdentifier(),
             ResourceActionGrantService::OWN_ACTION,
-            resourceType: ResourceType::RESOURCE_GROUP
+            resourceType: ResourceType::DYNAMIC_RESOURCE_GROUP
         ));
         $this->assertTrue($this->resourceActionGrantService->isCurrentUserGranted(
             AuthorizationService::SUBMISSION_RESOURCE_CLASS, $form->getIdentifier(),
             AuthorizationService::READ_FORM_ACTION,
-            resourceType: ResourceType::RESOURCE_GROUP
+            resourceType: ResourceType::DYNAMIC_RESOURCE_GROUP
         ));
 
         $this->formalizeService->removeForm($form);
@@ -47,12 +47,12 @@ class AuthorizationIntegrationTest extends AbstractTestCase
         $this->assertFalse($this->resourceActionGrantService->isCurrentUserGranted(
             AuthorizationService::SUBMISSION_RESOURCE_CLASS, $form->getIdentifier(),
             ResourceActionGrantService::OWN_ACTION,
-            resourceType: ResourceType::RESOURCE_GROUP
+            resourceType: ResourceType::DYNAMIC_RESOURCE_GROUP
         ));
         $this->assertFalse($this->resourceActionGrantService->isCurrentUserGranted(
             AuthorizationService::SUBMISSION_RESOURCE_CLASS, $form->getIdentifier(),
             AuthorizationService::READ_FORM_ACTION,
-            resourceType: ResourceType::RESOURCE_GROUP
+            resourceType: ResourceType::DYNAMIC_RESOURCE_GROUP
         ));
     }
 

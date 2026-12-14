@@ -37,14 +37,16 @@ abstract class RestTestCase extends AbstractTestCase
         return new UploadedFile($path, basename($path));
     }
 
-    protected function addForm(string $name = self::TEST_FORM_NAME,
+    protected function addForm(
+        string $name = self::TEST_FORM_NAME,
         ?string $dataFeedSchema = null,
         ?int $allowedSubmissionStates = null,
         ?string $roleIdentifierWhenSubmitted = AuthorizationService::SUBMISSION_READER_ROLE_IDENTIFIER,
         ?string $roleIdentifierWhenDraft = AuthorizationService::SUBMISSION_MANAGER_ROLE_IDENTIFIER,
         ?array $availableTags = AbstractTestCase::TEST_AVAILABLE_TAGS): Form
     {
-        $form = $this->testEntityManager->addForm($name,
+        $form = $this->testEntityManager->addForm(
+            $name,
             dataFeedSchema: $dataFeedSchema,
             allowedSubmissionStates: $allowedSubmissionStates,
             roleIdentifierWhenSubmitted: $roleIdentifierWhenSubmitted,
@@ -54,7 +56,7 @@ abstract class RestTestCase extends AbstractTestCase
         $this->authorizationTestEntityManager->addAuthorizationResource(
             AuthorizationService::SUBMISSION_RESOURCE_CLASS,
             $form->getIdentifier(),
-            ResourceType::RESOURCE_GROUP
+            resourceType: ResourceType::DYNAMIC_RESOURCE_GROUP
         );
 
         return $form;
@@ -82,11 +84,11 @@ abstract class RestTestCase extends AbstractTestCase
         );
         switch ($submission->getSubmissionState()) {
             case Submission::SUBMISSION_STATE_SUBMITTED:
-                $this->authorizationTestEntityManager->addResourceToResourceGroup(
-                    AuthorizationService::SUBMISSION_RESOURCE_CLASS,
-                    $form->getIdentifier(),
-                    $submission->getIdentifier()
-                );
+                //                $this->authorizationTestEntityManager->addResourceToResourceGroup(
+                //                    AuthorizationService::SUBMISSION_RESOURCE_CLASS,
+                //                    $form->getIdentifier(),
+                //                    $submission->getIdentifier()
+                //                );
                 if ($roleIdentifier = $form?->getRoleIdentifierWhenSubmitted()) {
                     $this->authorizationTestEntityManager->addResourceActionGrant(
                         $authorizationResource,
