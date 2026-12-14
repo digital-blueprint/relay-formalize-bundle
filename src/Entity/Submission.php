@@ -195,8 +195,8 @@ use Symfony\Component\Serializer\Attribute\Ignore;
                 'groups' => ['FormalizeSubmission:output', 'FormalizeSubmittedFile:output'],
                 'jsonld_embed_context' => true,
             ],
+            read: false,
             deserialize: false,
-            provider: SubmissionProvider::class,
         ),
         new Delete(
             uriTemplate: '/formalize/submissions/{identifier}',

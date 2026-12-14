@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- disable loading of submissions by api-platform (in the provider) on PATCH submission, since it's a multipart operation, and 
+  we don't use the loaded submission. Also, it makes atomic updates more complicated (doctrine entity cache needs to be invalidated).
+
 ## v0.5.45
 
 - Prevent concurrent PATCH requests for the same draft from dispatching duplicate `SubmissionSubmittedPostEvent` events and sending duplicate notifications (task #77329).

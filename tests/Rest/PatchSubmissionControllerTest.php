@@ -20,10 +20,15 @@ class PatchSubmissionControllerTest extends AbstractSubmissionControllerTestCase
     {
         $form = $this->addForm(
             allowedSubmissionStates: Submission::SUBMISSION_STATE_DRAFT | Submission::SUBMISSION_STATE_SUBMITTED,
-            actionsAllowedWhenSubmitted: [AuthorizationService::UPDATE_SUBMISSION_ACTION]);
+            actionsAllowedWhenSubmitted: [
+                AuthorizationService::READ_SUBMISSION_ACTION,
+                AuthorizationService::UPDATE_SUBMISSION_ACTION,
+            ]
+        );
         $submission = $this->addSubmission($form, submissionState: Submission::SUBMISSION_STATE_DRAFT);
         $identifier = $submission->getIdentifier();
         $this->assertTrue($this->formalizeService->getSubmissionByIdentifier($identifier)->isDraft());
+        $this->reset(); // simulate a new request (reset in-memory caches)
 
         $lock = $this->createMock(SharedLockInterface::class);
         $lock->expects(self::once())->method('acquire')->with(true)->willReturnCallback(function () use ($identifier): bool {
@@ -108,6 +113,9 @@ class PatchSubmissionControllerTest extends AbstractSubmissionControllerTestCase
 
         $this->authorizationTestEntityManager->addAuthorizationResourceAndActionGrant(
             AuthorizationService::SUBMISSION_COLLECTION_RESOURCE_CLASS, $form->getIdentifier(),
+            AuthorizationService::READ_SUBMISSIONS_ACTION, self::CURRENT_USER_IDENTIFIER);
+        $this->authorizationTestEntityManager->addAuthorizationResourceAndActionGrant(
+            AuthorizationService::SUBMISSION_COLLECTION_RESOURCE_CLASS, $form->getIdentifier(),
             AuthorizationService::UPDATE_SUBMISSIONS_ACTION, self::CURRENT_USER_IDENTIFIER);
 
         $dataFeedElement = json_encode(['firstName' => 'Joni']);
@@ -115,19 +123,31 @@ class PatchSubmissionControllerTest extends AbstractSubmissionControllerTestCase
         $this->assertEquals($submission->getIdentifier(), $submissionUpdated->getIdentifier());
         $this->assertEquals($dataFeedElement, $submissionUpdated->getDataFeedElement());
         $this->assertEquals([], $submissionUpdated->getTags());
-        $this->assertIsPermutationOf([AuthorizationService::UPDATE_SUBMISSION_ACTION, ...AuthorizationService::TAG_ACTIONS], $submissionUpdated->getGrantedActions());
+        $this->assertIsPermutationOf([
+            AuthorizationService::READ_SUBMISSION_ACTION,
+            AuthorizationService::UPDATE_SUBMISSION_ACTION,
+            ...AuthorizationService::TAG_ACTIONS,
+        ], $submissionUpdated->getGrantedActions());
 
         $gotSubmission = $this->getSubmission($submission->getIdentifier());
         $this->assertEquals($submission->getIdentifier(), $gotSubmission->getIdentifier());
         $this->assertEquals($dataFeedElement, $gotSubmission->getDataFeedElement());
         $this->assertEquals([], $gotSubmission->getTags());
-        $this->assertIsPermutationOf([AuthorizationService::UPDATE_SUBMISSION_ACTION, ...AuthorizationService::TAG_ACTIONS], $gotSubmission->getGrantedActions());
+        $this->assertIsPermutationOf([
+            AuthorizationService::READ_SUBMISSION_ACTION,
+            AuthorizationService::UPDATE_SUBMISSION_ACTION,
+            ...AuthorizationService::TAG_ACTIONS,
+        ], $gotSubmission->getGrantedActions());
 
         $this->testEntityManager->updateForm($form, actionsAllowedWhenSubmitted: [AuthorizationService::READ_SUBMISSION_ACTION]);
 
         $this->authorizationService->reset();
         $submissionUpdated = $this->patchSubmission($submission->getIdentifier(), $dataFeedElement);
-        $this->assertIsPermutationOf([AuthorizationService::UPDATE_SUBMISSION_ACTION, ...AuthorizationService::TAG_ACTIONS], $submissionUpdated->getGrantedActions());
+        $this->assertIsPermutationOf([
+            AuthorizationService::READ_SUBMISSION_ACTION,
+            AuthorizationService::UPDATE_SUBMISSION_ACTION,
+            ...AuthorizationService::TAG_ACTIONS,
+        ], $submissionUpdated->getGrantedActions());
     }
 
     public function testPatchSubmissionDraftWithUpdateFormSubmissionsPermission()
@@ -157,17 +177,30 @@ class PatchSubmissionControllerTest extends AbstractSubmissionControllerTestCase
         // user has a grant to read a submission of a form (with grant-based submission authorization)
         $form = $this->addForm(
             grantBasedSubmissionAuthorization: true,
-            actionsAllowedWhenSubmitted: [AuthorizationService::UPDATE_SUBMISSION_ACTION]);
+            actionsAllowedWhenSubmitted: [
+                AuthorizationService::READ_SUBMISSION_ACTION,
+                AuthorizationService::UPDATE_SUBMISSION_ACTION,
+            ]
+        );
         $submission = $this->addSubmission($form);
 
         $rag = $this->authorizationTestEntityManager->addAuthorizationResourceAndActionGrant(
             AuthorizationService::SUBMISSION_RESOURCE_CLASS, $submission->getIdentifier(),
-            AuthorizationService::UPDATE_SUBMISSION_ACTION, self::CURRENT_USER_IDENTIFIER);
+            AuthorizationService::READ_SUBMISSION_ACTION, self::CURRENT_USER_IDENTIFIER);
+        $this->authorizationTestEntityManager->addResourceActionGrant(
+            $rag->getAuthorizationResource(),
+            AuthorizationService::UPDATE_SUBMISSION_ACTION,
+            self::CURRENT_USER_IDENTIFIER
+        );
 
         $submissionUpdated = $this->patchSubmission($submission->getIdentifier());
 
         $this->assertEquals($submission->getIdentifier(), $submissionUpdated->getIdentifier());
-        $this->assertEquals([AuthorizationService::UPDATE_SUBMISSION_ACTION], $submissionUpdated->getGrantedActions());
+        $this->assertIsPermutationOf([
+            AuthorizationService::READ_SUBMISSION_ACTION,
+            AuthorizationService::UPDATE_SUBMISSION_ACTION,
+            AuthorizationService::READ_TAGS_ACTION,
+        ], $submissionUpdated->getGrantedActions());
 
         $this->authorizationTestEntityManager->addResourceActionGrant($rag->getAuthorizationResource(),
             AuthorizationService::MANAGE_ACTION, self::ANOTHER_USER_IDENTIFIER);
@@ -194,12 +227,19 @@ class PatchSubmissionControllerTest extends AbstractSubmissionControllerTestCase
 
         $this->authorizationTestEntityManager->addAuthorizationResourceAndActionGrant(
             AuthorizationService::SUBMISSION_RESOURCE_CLASS, $submission->getIdentifier(),
+            AuthorizationService::READ_SUBMISSION_ACTION, self::CURRENT_USER_IDENTIFIER);
+        $this->authorizationTestEntityManager->addAuthorizationResourceAndActionGrant(
+            AuthorizationService::SUBMISSION_RESOURCE_CLASS, $submission->getIdentifier(),
             AuthorizationService::UPDATE_SUBMISSION_ACTION, self::CURRENT_USER_IDENTIFIER);
 
         $submissionUpdated = $this->patchSubmission($submission->getIdentifier());
 
         $this->assertEquals($submission->getIdentifier(), $submissionUpdated->getIdentifier());
-        $this->assertEquals([AuthorizationService::UPDATE_SUBMISSION_ACTION], $submissionUpdated->getGrantedActions());
+        $this->assertIsPermutationOf([
+            AuthorizationService::READ_SUBMISSION_ACTION,
+            AuthorizationService::UPDATE_SUBMISSION_ACTION,
+            AuthorizationService::READ_TAGS_ACTION,
+        ], $submissionUpdated->getGrantedActions());
     }
 
     public function testPatchSubmissionCreatorBasedAuthorization()
@@ -207,13 +247,21 @@ class PatchSubmissionControllerTest extends AbstractSubmissionControllerTestCase
         // user may update their own submission to a form (with creator-based submission authorization)
         $form = $this->addForm(
             grantBasedSubmissionAuthorization: false,
-            actionsAllowedWhenSubmitted: [AuthorizationService::UPDATE_SUBMISSION_ACTION]);
+            actionsAllowedWhenSubmitted: [
+                AuthorizationService::READ_SUBMISSION_ACTION,
+                AuthorizationService::UPDATE_SUBMISSION_ACTION,
+            ]
+        );
         $submission = $this->addSubmission($form, creatorId: self::CURRENT_USER_IDENTIFIER);
 
         $submissionUpdated = $this->patchSubmission($submission->getIdentifier());
 
         $this->assertEquals($submission->getIdentifier(), $submissionUpdated->getIdentifier());
-        $this->assertEquals([AuthorizationService::UPDATE_SUBMISSION_ACTION], $submissionUpdated->getGrantedActions());
+        $this->assertIsPermutationOf([
+            AuthorizationService::READ_SUBMISSION_ACTION,
+            AuthorizationService::UPDATE_SUBMISSION_ACTION,
+            AuthorizationService::READ_TAGS_ACTION,
+        ], $submissionUpdated->getGrantedActions());
     }
 
     public function testPatchSubmissionCreatorBasedAuthorizationUpdateNotAllowedWhenSubmitted()
@@ -288,7 +336,11 @@ class PatchSubmissionControllerTest extends AbstractSubmissionControllerTestCase
     {
         // user may update their own submission to a form (with creator-based submission authorization)
         $form = $this->addForm(
-            actionsAllowedWhenSubmitted: [AuthorizationService::UPDATE_SUBMISSION_ACTION]);
+            actionsAllowedWhenSubmitted: [
+                AuthorizationService::READ_SUBMISSION_ACTION,
+                AuthorizationService::UPDATE_SUBMISSION_ACTION,
+            ]
+        );
 
         $this->authorizationTestEntityManager->addAuthorizationResourceAndActionGrant(
             AuthorizationService::SUBMISSION_COLLECTION_RESOURCE_CLASS, $form->getIdentifier(),

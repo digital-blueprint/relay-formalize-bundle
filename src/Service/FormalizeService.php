@@ -21,7 +21,6 @@ use Dbp\Relay\FormalizeBundle\Event\SubmittedSubmissionUpdatedPostEvent;
 use Dbp\Relay\FormalizeBundle\Rest\Common;
 use Doctrine\DBAL\Exception;
 use Doctrine\ORM\EntityManagerInterface;
-use Doctrine\ORM\Query;
 use Doctrine\ORM\Query\Expr\Join;
 use Doctrine\ORM\Query\ResultSetMapping;
 use Opis\JsonSchema\Errors\ErrorFormatter;
@@ -145,15 +144,10 @@ class FormalizeService implements LoggerAwareInterface
     /**
      * @throws ApiError
      */
-    public function getSubmissionByIdentifier(string $identifier, bool $refresh = false): Submission
+    public function getSubmissionByIdentifier(string $identifier): Submission
     {
         try {
-            $submission = $refresh
-                ? $this->entityManager->createQuery('SELECT s FROM '.Submission::class.' s WHERE s.identifier = :identifier')
-                    ->setParameter('identifier', $identifier)
-                    ->setHint(Query::HINT_REFRESH, true)
-                    ->getOneOrNullResult()
-                : $this->entityManager->find(Submission::class, $identifier);
+            $submission = $this->entityManager->find(Submission::class, $identifier);
         } catch (\Throwable $throwable) {
             $this->logger->error('Failed to get submission by identifier: '.$throwable->getMessage(), [$identifier, $throwable]);
             throw ApiError::withDetails(Response::HTTP_INTERNAL_SERVER_ERROR, $throwable->getMessage(),
@@ -168,7 +162,7 @@ class FormalizeService implements LoggerAwareInterface
         $this->submittedFileService->setSubmittedFilesDetails($submission);
 
         $submission->setGrantedActions(
-            $this->authorizationService->getGrantedSubmissionItemActions($submission, refresh: $refresh));
+            $this->authorizationService->getGrantedSubmissionItemActions($submission));
         $this->authorizationService->showRestrictedFormSubmissionOrFormAttributesIfGranted($submission->getForm());
 
         return $submission;

@@ -36,12 +36,6 @@ class PatchSubmissionController extends AbstractSubmissionController
     {
         $this->requireAuthentication();
 
-        // Use the canonical identifier if the API Platform provider has already loaded the submission.
-        $providedSubmission = $request->attributes->get('data');
-        if ($providedSubmission instanceof Submission) {
-            $identifier = $providedSubmission->getIdentifier() ?? $identifier;
-        }
-
         if (str_starts_with($request->headers->get('Content-Type') ?? '', 'multipart/form-data; boundary')) {
             $request = Tools::fixMultipartPatchRequest($request);
         }
@@ -50,19 +44,15 @@ class PatchSubmissionController extends AbstractSubmissionController
         $lock->acquire(true);
 
         try {
-            return $this->patchSubmission($identifier, $request, $providedSubmission instanceof Submission);
+            return $this->patchSubmission($identifier, $request);
         } finally {
             $lock->release();
         }
     }
 
-    private function patchSubmission(string $identifier, Request $request, bool $checkReadAccess): Submission
+    private function patchSubmission(string $identifier, Request $request): Submission
     {
-        // Reload after acquiring the lock; the provider may have cached the previous state.
-        $submission = $this->formalizeService->getSubmissionByIdentifier($identifier, refresh: true);
-        if ($checkReadAccess && !$this->authorizationService->isCurrentUserAuthorizedToReadSubmission($submission)) {
-            throw ApiError::withDetails(Response::HTTP_FORBIDDEN, 'forbidden');
-        }
+        $submission = $this->formalizeService->getSubmissionByIdentifier($identifier);
         $this->assertIsAuthorizedToUpdateSubmission($submission);
 
         $previousSubmission = clone $submission;
@@ -88,8 +78,8 @@ class PatchSubmissionController extends AbstractSubmissionController
 
     private function assertIsAuthorizedToUpdateSubmission(Submission $submission): void
     {
-        if (false ===
-            $this->authorizationService->isCurrentUserAuthorizedToUpdateSubmission($submission)) {
+        if (false === $this->authorizationService->isCurrentUserAuthorizedToReadSubmission($submission)
+            || false === $this->authorizationService->isCurrentUserAuthorizedToUpdateSubmission($submission)) {
             throw ApiError::withDetails(Response::HTTP_FORBIDDEN, 'forbidden');
         }
     }

@@ -18,17 +18,6 @@ class SubmissionProcessor extends AbstractDataProcessor
         parent::__construct();
     }
 
-    protected function updateItem(mixed $identifier, mixed $data, mixed $previousData, array $filters): Submission
-    {
-        $submission = $data;
-        $previousSubmission = $previousData;
-
-        assert($submission instanceof Submission);
-        assert($previousSubmission instanceof Submission);
-
-        return $this->formalizeService->updateSubmission($submission, $previousSubmission);
-    }
-
     protected function removeItem(mixed $identifier, mixed $data, array $filters): void
     {
         $submission = $data;
@@ -43,7 +32,6 @@ class SubmissionProcessor extends AbstractDataProcessor
         assert($submission instanceof Submission);
 
         return match ($operation) {
-            self::UPDATE_ITEM_OPERATION => $this->authorizationService->isCurrentUserAuthorizedToUpdateSubmission($submission),
             self::REMOVE_ITEM_OPERATION => $this->authorizationService->isCurrentUserAuthorizedToDeleteSubmission($submission),
             default => false,
         };
